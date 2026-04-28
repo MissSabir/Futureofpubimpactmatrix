@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>External Forces — Impact × Time</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #fafaf9; color: #1a1a18; padding: 20px; font-size: 14px; }
+
+.tabs { display: flex; gap: 0; border-bottom: 1px solid #e5e5e2; margin-bottom: 1.25rem; }
+.tab-btn { font-size: 13px; font-weight: 500; padding: 7px 16px; border: none; background: transparent; color: #888; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s; }
+.tab-btn.active { color: #1a1a18; border-bottom-color: #1a1a18; }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 1rem; align-items: center; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #666; }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.hint { font-size: 11px; color: #aaa; margin-left: auto; }
+
+.axis-label-x { text-align: center; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: #aaa; margin-bottom: 5px; }
+
+.matrix-wrap { position: relative; margin-left: 36px; }
+.axis-label-y { position: absolute; left: -34px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: #aaa; white-space: nowrap; }
+
+.matrix { position: relative; width: 100%; aspect-ratio: 1.6; border: 1px solid #e5e5e2; border-radius: 10px; background: #fff; overflow: visible; }
+
+.q-bg { position: absolute; }
+.q-tl { top:0; left:0; width:50%; height:50%; background: rgba(163,45,45,0.04); border-radius: 10px 0 0 0; }
+.q-tr { top:0; right:0; width:50%; height:50%; background: rgba(163,45,45,0.02); border-radius: 0 10px 0 0; }
+.q-bl { bottom:0; left:0; width:50%; height:50%; background: rgba(0,0,0,0.01); border-radius: 0 0 0 10px; }
+.q-br { bottom:0; right:0; width:50%; height:50%; background: rgba(0,0,0,0.01); border-radius: 0 0 10px 0; }
+.axis-h { position: absolute; left:0; right:0; top:50%; height:1px; background: #e5e5e2; }
+.axis-v { position: absolute; top:0; bottom:0; left:50%; width:1px; background: #e5e5e2; }
+.q-label { position: absolute; font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #bbb; padding: 6px 8px; }
+.q-label.tl { top:0; left:0; }
+.q-label.tr { top:0; right:0; }
+.q-label.bl { bottom:0; left:0; }
+.q-label.br { bottom:0; right:0; }
+
+.force-node { position: absolute; transform: translate(-50%, -50%); cursor: pointer; z-index: 2; }
+.force-node:hover { z-index: 10; }
+.force-dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.2); margin: 0 auto; transition: transform 0.15s; }
+.force-node:hover .force-dot { transform: scale(1.5); }
+.force-label {
+  font-size: 9px; font-weight: 600; text-align: center;
+  background: rgba(255,255,255,0.95); padding: 2px 5px; border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12); margin-top: 3px;
+  white-space: nowrap; color: #333;
+  position: absolute; left: 50%; transform: translateX(-50%); top: 16px;
+  opacity: 0; transition: opacity 0.15s; pointer-events: none;
+}
+.force-node:hover .force-label { opacity: 1; }
+.force-node.show-label .force-label { opacity: 1; }
+
+.detail-panel { margin-top: 1rem; border-radius: 10px; border: 1px solid #e5e5e2; background: #fff; overflow: hidden; }
+.detail-header { padding: 12px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #f0f0ee; }
+.detail-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+.detail-title { font-size: 14px; font-weight: 500; }
+.detail-meta { font-size: 11px; color: #888; margin-left: auto; }
+.detail-body { padding: 12px 16px 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.detail-col-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #aaa; margin-bottom: 5px; }
+.detail-text { font-size: 12px; color: #555; line-height: 1.55; }
+
+.ranked-list { }
+.rank-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0f0ee; cursor: pointer; border-radius: 8px; transition: background 0.1s; }
+.rank-row:last-child { border-bottom: none; }
+.rank-row:hover { background: #f5f5f3; padding-left: 8px; padding-right: 8px; margin: 0 -8px; }
+.rank-num { font-size: 12px; font-weight: 500; color: #bbb; width: 18px; flex-shrink: 0; padding-top: 2px; }
+.rank-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+.rank-content { flex: 1; }
+.rank-name { font-size: 13px; font-weight: 500; color: #1a1a18; margin-bottom: 2px; }
+.rank-desc { font-size: 12px; color: #666; line-height: 1.4; }
+.rank-badges { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; max-width: 90px; }
+.rbadge { font-size: 9px; font-weight: 600; padding: 2px 6px; border-radius: 99px; }
+.rb-h { background: #FCEBEB; color: #A32D2D; }
+.rb-m { background: #FAEEDA; color: #633806; }
+.rb-now { background: #9FE1CB; color: #04342C; }
+.rb-mid { background: #B5D4F4; color: #042C53; }
+.rb-long { background: #EEEDFE; color: #3C3489; }
+
+.summary-box { margin-top: 1.25rem; padding: 14px 16px; border-radius: 10px; background: #f5f5f3; border: 0.5px solid #e5e5e2; }
+.summary-box .label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #aaa; margin-bottom: 6px; }
+.summary-box .text { font-size: 13px; color: #555; line-height: 1.65; }
+</style>
+</head>
+<body>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('matrix',this)">Impact × Time matrix</button>
+  <button class="tab-btn" onclick="showTab('ranked',this)">Priority ranked list</button>
+</div>
+
+<!-- MATRIX TAB -->
+<div class="tab-pane active" id="tab-matrix">
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#A32D2D"></div>Technology & AI</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#0F6E56"></div>Policy & Regulation</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#633806"></div>Economics & Market</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#3C3489"></div>Social & Cultural</div>
+  <div class="hint">Tap a dot to explore</div>
+</div>
+
+<div class="axis-label-x">← Now (1–2y) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Medium (3–4y) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Long (5y+) →</div>
+
+<div class="matrix-wrap">
+  <div class="axis-label-y">High impact ↑</div>
+  <div class="matrix" id="matrix">
+    <div class="q-bg q-tl"></div><div class="q-bg q-tr"></div>
+    <div class="q-bg q-bl"></div><div class="q-bg q-br"></div>
+    <div class="axis-h"></div><div class="axis-v"></div>
+    <div class="q-label tl">Act now</div>
+    <div class="q-label tr">Plan for</div>
+    <div class="q-label bl">Monitor</div>
+    <div class="q-label br">Watch</div>
+  </div>
+</div>
+
+<div class="detail-panel" id="detail-panel" style="display:none">
+  <div class="detail-header">
+    <div class="detail-dot" id="d-dot"></div>
+    <div class="detail-title" id="d-title"></div>
+    <div class="detail-meta" id="d-meta"></div>
+  </div>
+  <div class="detail-body">
+    <div><div class="detail-col-label">Impact on editors</div><div class="detail-text" id="d-editor"></div></div>
+    <div><div class="detail-col-label">Impact on reviewers</div><div class="detail-text" id="d-reviewer"></div></div>
+    <div><div class="detail-col-label">Design implication</div><div class="detail-text" id="d-design"></div></div>
+  </div>
+</div>
+
+<div class="summary-box">
+  <div class="label">5-year read</div>
+  <div class="text">The top-left "Act Now" quadrant is unusually crowded — four forces of high impact are already arriving. Editors and reviewers are being asked to absorb more complexity (integrity policing, AI governance, OA equity decisions) without new tools. The design opportunity is largest where the burden is highest and the current tooling is thinnest.</div>
+</div>
+
+</div>
+
+<!-- RANKED TAB -->
+<div class="tab-pane" id="tab-ranked">
+  <div class="ranked-list" id="ranked-list"></div>
+</div>
+
+<script>
+const forces = [
+  { id:"ai-adoption", name:"Reviewer AI adoption", color:"#A32D2D", x:8, y:10, horizon:"Now", impact:"High",
+    editor:"Must detect shallow AI-drafted reviews. Policy divergence across publishers creates compliance burden for multi-journal editors.",
+    reviewer:"53% already using AI; want guidance but no safe, publisher-sanctioned channel exists. Risk of normalising low-effort reviews.",
+    design:"Sandbox AI tools inside the review interface with built-in disclosure — safe by design, not by policy alone." },
+  { id:"integrity", name:"Integrity & paper mills", color:"#A32D2D", x:13, y:20, horizon:"Now", impact:"High",
+    editor:"4,600+ retractions in 2024. Editors are last line of defence with inadequate upstream tools — image forensics and stat checks happen after review, not before.",
+    reviewer:"Reviewers lack training to spot data manipulation; integrity burden falls on them without tooling or authority.",
+    design:"Move integrity signals upstream — pre-review, not post-publication. Editors need a triage layer before assignment." },
+  { id:"reviewer-labour", name:"Reviewer labour crisis", color:"#633806", x:10, y:30, horizon:"Now", impact:"High",
+    editor:"Declining accept rates; pools not growing with submission volume. Editors spend disproportionate time chasing reviewers, not assessing manuscripts.",
+    reviewer:"100M+ unpaid hours/year; burnout normalising; younger researchers less willing without recognition or reciprocity.",
+    design:"Reviewer recognition as a career artefact — citable, verifiable, portable across institutions and platforms." },
+  { id:"oa-apc", name:"OA / APC equity", color:"#0F6E56", x:16, y:22, horizon:"Now", impact:"High",
+    editor:"Gates Foundation reversal (Jan 2025) fragments funder coverage. Editors face daily APC waiver decisions with no principled framework or tooling.",
+    reviewer:"OA shifts revenue model but reviewer compensation stays zero — the labour equation quietly worsens.",
+    design:"Waiver decision tools for editors; visible reviewer contribution in OA value chain." },
+  { id:"ai-matching", name:"AI reviewer matching", color:"#A32D2D", x:22, y:38, horizon:"Now–Mid", impact:"High",
+    editor:"Semantic matchers already outperform keyword tools — this is becoming table stakes. Editors on legacy systems are falling behind.",
+    reviewer:"Better matching = more relevant invitations, fewer wasted accepts, higher quality engagement.",
+    design:"Semantic matching + expertise drift detection as core infrastructure, not an add-on." },
+  { id:"plan-s", name:"Plan S / funder mandates", color:"#0F6E56", x:32, y:16, horizon:"Mid", impact:"High",
+    editor:"Near-universal OA likely by 2030; journal business models in flux. Editors maintaining selectivity under APC pressure.",
+    reviewer:"Mandates don't address unpaid review labour — risk of OA benefiting funders and readers while reviewers absorb cost.",
+    design:"Model what OA transition means for editorial independence and reviewer equity — not just author access." },
+  { id:"open-review", name:"Open peer review norm", color:"#3C3489", x:42, y:45, horizon:"Mid", impact:"Med",
+    editor:"Growing expectation for transparent, signed reviews changes editor–reviewer dynamics and anonymity assumptions.",
+    reviewer:"Opportunity: reviews become citable scholarship. Risk: chilling effect on candid critique.",
+    design:"Let reviewers opt into visibility — portable review identity with granular privacy controls." },
+  { id:"edi", name:"EDI expectations", color:"#3C3489", x:48, y:52, horizon:"Mid", impact:"Med",
+    editor:"Editors expected to manage reviewer diversity actively (APA EDI toolkit 2025). No tooling supports this at scale.",
+    reviewer:"Underrepresented reviewers face higher invisible labour to compensate for structural gaps.",
+    design:"EDI dashboards for editors — not just demographic counts but invitation, accept, and feedback equity signals." },
+  { id:"publish-perish", name:"Publish or perish", color:"#3C3489", x:20, y:58, horizon:"Now", impact:"Med",
+    editor:"Incentivises volume over quality; editors absorb downstream pressure of rushed or low-quality submissions.",
+    reviewer:"Both trapped in a system rewarding speed and volume — quality review is privately costly.",
+    design:"Surface review quality as a signal in institutional reporting — create external incentive for depth." },
+  { id:"value-added", name:"Publisher platform pivot", color:"#633806", x:56, y:40, horizon:"Mid–Long", impact:"Med",
+    editor:"Publishers pivoting to analytics, AI tools, integrated assistants. Editors become platform users inside vendor ecosystems.",
+    reviewer:"Risk: reviewer data monetised without consent or benefit-sharing.",
+    design:"Define what editorial independence looks like inside a platform-driven publisher model." },
+  { id:"consolidation", name:"Market consolidation", color:"#633806", x:66, y:60, horizon:"Long", impact:"Med",
+    editor:"AI tool acquisitions reducing independent platform options. Editors increasingly locked into one publisher's ecosystem.",
+    reviewer:"Reviewer data concentrated in fewer hands — portability and ownership questions emerge.",
+    design:"Advocate for open reviewer identity standards — portable profiles not owned by any single publisher." },
+  { id:"impact-factor", name:"Impact factor decline", color:"#3C3489", x:76, y:65, horizon:"Long", impact:"Med",
+    editor:"Shift toward altmetrics changes what editors optimise for.",
+    reviewer:"Review quality metrics could emerge as parallel signals of research community health.",
+    design:"Design for a multi-metric future — what does a well-reviewed paper signal beyond journal IF?" },
+];
+
+const matrix = document.getElementById('matrix');
+const detail = document.getElementById('detail-panel');
+
+forces.forEach(f => {
+  const node = document.createElement('div');
+  node.className = 'force-node show-label';
+  node.style.left = f.x + '%';
+  node.style.top = f.y + '%';
+  node.innerHTML = `<div class="force-dot" style="background:${f.color}"></div><div class="force-label">${f.name}</div>`;
+  node.addEventListener('click', () => showDetail(f));
+  matrix.appendChild(node);
+});
+
+function showDetail(f) {
+  detail.style.display = 'block';
+  document.getElementById('d-dot').style.background = f.color;
+  document.getElementById('d-title').textContent = f.name;
+  document.getElementById('d-meta').textContent = 'Impact: ' + f.impact + ' · ' + f.horizon;
+  document.getElementById('d-editor').textContent = f.editor;
+  document.getElementById('d-reviewer').textContent = f.reviewer;
+  document.getElementById('d-design').textContent = f.design;
+  detail.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+const ranked = [...forces].sort((a,b) => {
+  const is = {High:2, Med:1};
+  const hs = {Now:4,'Now–Mid':3,Mid:2,'Mid–Long':1.5,Long:1};
+  return (is[b.impact]*2 + hs[b.horizon]) - (is[a.impact]*2 + hs[a.horizon]);
+});
+
+const rl = document.getElementById('ranked-list');
+ranked.forEach((f,i) => {
+  const hc = f.horizon.includes('Now') ? 'rb-now' : f.horizon.includes('Mid') && !f.horizon.includes('Long') ? 'rb-mid' : 'rb-long';
+  const ic = f.impact === 'High' ? 'rb-h' : 'rb-m';
+  const row = document.createElement('div');
+  row.className = 'rank-row';
+  row.innerHTML = `
+    <div class="rank-num">${i+1}</div>
+    <div class="rank-dot" style="background:${f.color}"></div>
+    <div class="rank-content">
+      <div class="rank-name">${f.name}</div>
+      <div class="rank-desc">${f.design}</div>
+    </div>
+    <div class="rank-badges">
+      <span class="rbadge ${ic}">${f.impact}</span>
+      <span class="rbadge ${hc}">${f.horizon}</span>
+    </div>`;
+  row.addEventListener('click', () => {
+    document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById('tab-matrix').classList.add('active');
+    document.querySelectorAll('.tab-btn')[0].classList.add('active');
+    setTimeout(()=>showDetail(f),50);
+  });
+  rl.appendChild(row);
+});
+
+function showTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+</script>
+
+<!-- GLOSSARY + SOURCES FOOTER -->
+<div style="margin-top: 2.5rem; border-top: 1px solid #e5e5e2; padding-top: 1.5rem;">
+
+  <!-- Glossary -->
+  <div style="margin-bottom: 1.5rem;">
+    <div style="font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #aaa; margin-bottom: 10px;">Glossary</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <div style="padding: 10px 14px; background: #f5f5f3; border-radius: 8px;">
+        <div style="font-size: 12px; font-weight: 600; color: #1a1a18; margin-bottom: 3px;">Plan S</div>
+        <div style="font-size: 12px; color: #555; line-height: 1.5;">A 2018 initiative by cOAlition S — a group of major European research funders including Wellcome Trust and UK Research & Innovation — requiring that all funded research be published in fully open access journals immediately, with no embargo period. Driving the structural shift toward OA that publishers and editors are navigating now.</div>
+      </div>
+      <div style="padding: 10px 14px; background: #f5f5f3; border-radius: 8px;">
+        <div style="font-size: 12px; font-weight: 600; color: #1a1a18; margin-bottom: 3px;">EDI (Equality, Diversity & Inclusion)</div>
+        <div style="font-size: 12px; color: #555; line-height: 1.5;">In academic publishing, the growing expectation that editors actively manage diversity in their reviewer pools — across geography, institution type, career stage, and demographic group — not just subject expertise. The American Psychological Association (APA) published a dedicated EDI reviewer toolkit in 2025. Most current editorial systems offer no tooling to support this.</div>
+      </div>
+      <div style="padding: 10px 14px; background: #f5f5f3; border-radius: 8px;">
+        <div style="font-size: 12px; font-weight: 600; color: #1a1a18; margin-bottom: 3px;">APC (Article Processing Charge)</div>
+        <div style="font-size: 12px; color: #555; line-height: 1.5;">The fee paid (typically by authors, institutions, or funders) to publish in an open access journal. Charges typically range from £2,000–£10,000. The shift from subscription to APC-based revenue is central to the OA transition and creates equity challenges for editors managing waiver requests.</div>
+      </div>
+      <div style="padding: 10px 14px; background: #f5f5f3; border-radius: 8px;">
+        <div style="font-size: 12px; font-weight: 600; color: #1a1a18; margin-bottom: 3px;">Paper mills</div>
+        <div style="font-size: 12px; color: #555; line-height: 1.5;">Commercial operations that produce and sell fraudulent academic manuscripts — sometimes including fake peer review rings. A systemic integrity threat: retraction tracking databases recorded over 4,600 retractions in 2024, with paper mill activity a significant driver. Places acute pressure on editors as the last line of defence.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Methodology note -->
+  <div style="margin-bottom: 1.5rem; padding: 12px 14px; background: #fffbf0; border: 1px solid #f0e6c0; border-radius: 8px;">
+    <div style="font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #a07c20; margin-bottom: 6px;">Methodology note</div>
+    <div style="font-size: 12px; color: #666; line-height: 1.6;">
+      Force positions on the matrix (impact level and time horizon) represent a synthesis of published data and expert judgment — they are not a scored quantitative model. Impact ratings reflect likely consequence for editors and reviewers specifically, not the broader publishing industry. Time horizons indicate when each force is expected to peak in operational significance, not when it first emerged. This map should be treated as a structured provocation for discussion, not a predictive forecast.
+    </div>
+  </div>
+
+  <!-- Sources -->
+  <div>
+    <div style="font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #aaa; margin-bottom: 10px;">Key sources & data points</div>
+    <div style="display: grid; gap: 6px;">
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">Reviewer AI adoption (53%)</div>
+        <div style="color: #555;">Frontiers peer review survey, 2025</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">Retractions (4,600+ in 2024)</div>
+        <div style="color: #555;">Retraction Watch database; published retraction tracking reports, 2024</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">Gates Foundation OA reversal</div>
+        <div style="color: #555;">Gates Foundation open access policy update, January 2025</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">Unpaid reviewer hours (100M+)</div>
+        <div style="color: #555;">Widely cited estimate in publishing reform literature; original modelling by Publons/Clarivate researcher surveys</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">Wiley AI adoption (84%)</div>
+        <div style="color: #555;">Wiley researcher AI usage survey, 2025</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">APC price ranges</div>
+        <div style="color: #555;">Published rate cards: Elsevier, Springer Nature, Wiley (2024–25)</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">Plan S / cOAlition S</div>
+        <div style="color: #555;">coalition-s.org; UK Research & Innovation OA policy documentation</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">Springer Nature AI policy</div>
+        <div style="color: #555;">Springer Nature peer reviewer AI use guidelines, 2025</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0; border-bottom: 1px solid #f0f0ee;">
+        <div style="color: #888;">EDI reviewer toolkit</div>
+        <div style="color: #555;">American Psychological Association (APA), 2025</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; font-size: 12px; padding: 7px 0;">
+        <div style="color: #888;">Prophy reviewer matching</div>
+        <div style="color: #555;">Prophy.science product documentation; covers 170K+ concepts, 108K+ journals</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top: 1.25rem; font-size: 11px; color: #bbb; text-align: center;">
+    Compiled April 2026 · For discussion and workshop use · Verify key data points before formal publication
+  </div>
+
+</div>
+
+</body>
+</html>
